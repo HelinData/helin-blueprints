@@ -29,6 +29,21 @@ payload=$(jq \
   '. + {version: $version, image_name: $image_name, image_tag: $image_tag}' \
   module_metadata.json)
 
+release_notes_max_bytes=65536
+release_notes=$(scripts/extract-release-notes.sh CHANGELOG.md "$version")
+if [ -z "$release_notes" ]; then
+  echo "[publish-version] No section for $version in CHANGELOG.md, publishing without release notes."
+elif [ "$(printf '%s' "$release_notes" | wc -c)" -gt "$release_notes_max_bytes" ]; then
+  err "the CHANGELOG.md section for $version exceeds the release notes limit of $release_notes_max_bytes bytes"
+  exit 1
+elif ! curl --silent --show-error --fail "$HELIN_INSTANCE/api/v1/configuration/" \
+    | jq -e '.feature_flags.enable_release_notes == true' > /dev/null; then
+  echo "[publish-version] Release notes are not enabled on $HELIN_INSTANCE, publishing without them."
+else
+  payload=$(jq --arg release_notes "$release_notes" '. + {release_notes: $release_notes}' <<<"$payload")
+  echo "[publish-version] Publishing the CHANGELOG.md section for $version as release notes."
+fi
+
 response=$(curl --silent --show-error --fail-with-body \
   --header "content-type: application/json" \
   --header "authorization: Bearer $token" \

@@ -119,7 +119,8 @@ pipeline-observability/
 ├── module_metadata.json   deploy-time templates; exposes port 9600
 ├── Makefile               test, build, register, publish
 ├── .env.example           credentials for register and publish
-├── scripts/               get-token, register, publish-version, build-and-publish
+├── CHANGELOG.md           release notes; the section for a version is published with it
+├── scripts/               get-token, register, publish-version, build-and-publish, extract-release-notes
 ├── README.md
 └── module/
     ├── main.py            SDK handler, relay loop, observation server on port 9600
@@ -156,7 +157,7 @@ This folder is self-contained: copy it into a repository of your own, or run eve
 1. **Credentials.** Copy `.env.example` to `.env` and fill in the six values (`HELIN_INSTANCE`, `HELIN_CLIENT_ID`, `HELIN_CLIENT_SECRET`, `REGISTRY_URL`, `REGISTRY_USER`, `REGISTRY_PASSWORD`). `.env` is gitignored.
 2. **Check it.** `make test` runs the unit tests. `make build` builds the image locally.
 3. **Register the module once.** Edit `module.yaml` (`name`, `author`, `category_id`), then run `make register`. It writes `module_id` and `module_uuid` back into `module.yaml`. Keep `meta_name: pipeline-observability` unless you rename the module, because the later steps depend on it.
-4. **Publish a version.** `make publish VERSION=1.0.0` logs in to your registry, builds and pushes `$REGISTRY_URL/pipeline-observability:1.0.0` for amd64, arm64 and arm/v7 (override with `PLATFORMS`), and publishes version `1.0.0` using `module_metadata.json`.
+4. **Publish a version.** `make publish VERSION=1.0.0` logs in to your registry, builds and pushes `$REGISTRY_URL/pipeline-observability:1.0.0` for amd64, arm64 and arm/v7 (override with `PLATFORMS`), and publishes version `1.0.0` using `module_metadata.json`. The `## [1.0.0]` section of `CHANGELOG.md` goes with it as the version's release notes. Add a section for every version you publish (see [Release notes](../module-starter/README.md#release-notes) in the module starter).
 5. **Add the module to a template.** In the Portal, add `pipeline-observability` to the template of the nodes that should run it and set its configuration (`source_url`, `destination_url`).
 6. **Make the platform scrape it.** In the same template, add `pipeline-observability:9600` to the metrics collector bindings. The name before the port is the module's `meta_name`: the platform uses it as the module name in the node's deployment, so the metrics collector reaches the module under that name, and the same name becomes the `module_id` label. Without this binding the module runs but the Data pipelines page shows **Not observed**. HDC has the same setup, bound as `HelinDataCollector:9600`.
 7. **Deploy the template** to the node. The node starts reporting after the deployment, and the module appears in **Data pipelines** within about ten minutes, because modules report every five minutes.
