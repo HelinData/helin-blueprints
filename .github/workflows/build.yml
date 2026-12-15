@@ -19,6 +19,28 @@ jobs:
       - id: list
         run: echo "blueprints=$(ls -d blueprints/*/module | cut -d / -f 2 | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
 
+  changelog:
+    needs: discover
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        blueprint: ${{ fromJson(needs.discover.outputs.blueprints) }}
+    defaults:
+      run:
+        working-directory: blueprints/${{ matrix.blueprint }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the newest CHANGELOG.md version has release notes
+        run: |
+          [ -f CHANGELOG.md ] || { echo "::error::${{ matrix.blueprint }} has no CHANGELOG.md"; exit 1; }
+          newest=$(grep -m 1 -E '^## \[?[vV]?[0-9]' CHANGELOG.md | sed -E 's/^## \[?[vV]?([^] ]+).*/\1/')
+          [ -n "$newest" ] || { echo "::error::CHANGELOG.md of ${{ matrix.blueprint }} has no version section"; exit 1; }
+          notes=$(scripts/extract-release-notes.sh CHANGELOG.md "$newest")
+          [ -n "$notes" ] || { echo "::error::The $newest section of ${{ matrix.blueprint }}/CHANGELOG.md is empty"; exit 1; }
+          echo "Release notes for $newest:"
+          echo "$notes"
+
   test:
     needs: discover
     runs-on: ubuntu-latest
